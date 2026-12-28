@@ -1,26 +1,17 @@
 import os
-from contextlib import ExitStack
+from collections.abc import Iterator
 from typing import Any
 
 from langgraph.checkpoint.memory import InMemorySaver
 
-_stack = ExitStack()
-_postgres: Any | None = None
 
-
-def get_checkpointer(database_url: str = ""):
+def open_checkpointer(database_url: str = "") -> Iterator[Any]:
     url = database_url.strip() or os.getenv("DATABASE_URL", "").strip()
     if not url:
-        return InMemorySaver()
-    global _postgres
-    if _postgres is None:
-        from langgraph.checkpoint.postgres import PostgresSaver
+        yield InMemorySaver()
+        return
+    from langgraph.checkpoint.postgres import PostgresSaver
 
-        _postgres = _stack.enter_context(PostgresSaver.from_conn_string(url))
-        _postgres.setup()
-    return _postgres
-
-
-def reset_checkpointer_cache() -> None:
-    global _postgres
-    _postgres = None
+    with PostgresSaver.from_conn_string(url) as saver:
+        saver.setup()
+        yield saver

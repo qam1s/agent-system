@@ -1,12 +1,6 @@
-from .ioc import get_app
+from fastapi import FastAPI
 
-app = get_app()
+from .controllers.http import router
 
-_container = app.state.container
-graph = _container.graph
-
-
-def main():
-    import uvicorn
-
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+app = FastAPI(title="agent-system")
+app.include_router(router)

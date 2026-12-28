@@ -1,12 +1,12 @@
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import FastAPI
+from fastapi import Depends
 
 from .application.interactors import ChatInteractor
 from .config import AppConfig
-from .controllers.http import create_chat_router
-from .infrastructure.checkpointer import get_checkpointer
+from .infrastructure.checkpointer import open_checkpointer
 from .infrastructure.conversation_runner import GraphConversationRunner
 from .infrastructure.langgraph_graph import build_graph
 from .infrastructure.mcp_registry import InMemoryMcpRegistry
@@ -27,7 +27,9 @@ class AppContainer:
     interactor: ChatInteractor
 
 
-def create_container(config: AppConfig | None = None) -> AppContainer:
+def create_container(
+    config: AppConfig | None = None, checkpointer: Any | None = None
+) -> AppContainer:
     cfg = config or AppConfig.from_env()
     audit = InMemoryAuditWriter()
     idempotency = InMemoryIdempotencyStore()
@@ -35,7 +37,7 @@ def create_container(config: AppConfig | None = None) -> AppContainer:
     register_researcher(roles)
     mcps = InMemoryMcpRegistry()
     graph = build_graph(
-        checkpointer=get_checkpointer(cfg.database_url),
+        checkpointer=checkpointer,
         roles=roles,
         audit=audit,
         default_role=cfg.default_role,
@@ -53,9 +55,29 @@ def create_container(config: AppConfig | None = None) -> AppContainer:
     )
 
 
-def get_app(container: AppContainer | None = None) -> FastAPI:
-    container = container or create_container()
-    app = FastAPI(title="agent-system")
-    app.include_router(create_chat_router(container.interactor))
-    app.state.container = container
-    return app
+def get_config() -> AppConfig:
+    return AppConfig.from_env()
+
+
+ConfigDep = Annotated[AppConfig, Depends(get_config, scope="lifespan")]
+
+
+def get_checkpointer(config: ConfigDep) -> Iterator[Any]:
+    yield from open_checkpointer(config.database_url)
+
+
+CheckpointerDep = Annotated[Any, Depends(get_checkpointer, scope="lifespan")]
+
+
+def get_container(config: ConfigDep, checkpointer: CheckpointerDep) -> AppContainer:
+    return create_container(config, checkpointer)
+
+
+ContainerDep = Annotated[AppContainer, Depends(get_container, scope="lifespan")]
+
+
+def get_interactor(container: ContainerDep) -> ChatInteractor:
+    return container.interactor
+
+
+InteractorDep = Annotated[ChatInteractor, Depends(get_interactor)]

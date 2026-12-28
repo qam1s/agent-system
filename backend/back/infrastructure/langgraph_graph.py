@@ -1,10 +1,10 @@
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableConfig
+from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 
 from ..application.interfaces import AuditWriter, RoleRunner
 from ..application.state import AgentState, Context
-from .checkpointer import get_checkpointer
 
 DEFAULT_ROLE = "researcher"
 
@@ -49,4 +49,4 @@ def build_graph(
     builder.add_node("supervisor", supervisor)
     builder.add_edge(START, "supervisor")
     builder.add_edge("supervisor", END)
-    return builder.compile(checkpointer=checkpointer or get_checkpointer())
+    return builder.compile(checkpointer=checkpointer or InMemorySaver())
