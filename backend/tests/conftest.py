@@ -1,4 +1,6 @@
-from collections.abc import Iterator
+import json
+from collections.abc import Callable, Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -6,6 +8,15 @@ from fastapi.testclient import TestClient
 from back.config import AppConfig
 from back.ioc import AppContainer, create_container, get_container
 from back.main import app
+
+
+def parse_sse(text: str) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    for block in text.split("\n\n"):
+        for line in block.splitlines():
+            if line.startswith("data: "):
+                events.append(json.loads(line.removeprefix("data: ")))
+    return events
 
 
 @pytest.fixture
@@ -22,3 +33,8 @@ def client(container: AppContainer) -> Iterator[TestClient]:
             yield test_client
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def parse_sse_events() -> Callable[[str], list[dict[str, Any]]]:
+    return parse_sse

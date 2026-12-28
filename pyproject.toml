@@ -16,3 +16,6 @@ asyncio_mode = "auto"
 
 [tool.fastapi]
 entrypoint = "back.main:app"
+
+[tool.ruff.lint]
+extend-select = ["FAST"]
