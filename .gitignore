@@ -9,6 +9,7 @@ dist/
 .eggs/
 .venv/
 venv/
+.agents/
 env/
 ENV/
 
