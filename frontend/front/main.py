@@ -1,16 +1,16 @@
 import os
 
 import gradio as gr
-import httpx
+import httpx2
 
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000")
 
 
 def check_backend() -> str:
     try:
-        response = httpx.get(f"{BACKEND_URL}/health", timeout=5.0)
+        response = httpx2.get(f"{BACKEND_URL}/health", timeout=5.0)
         return f"{response.status_code} {response.text}"
-    except httpx.HTTPError as exc:
+    except httpx2.HTTPError as exc:
         return f"unreachable: {exc}"
 
 
